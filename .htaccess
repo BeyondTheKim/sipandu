@@ -1,0 +1,10 @@
+# Jika seluruh folder proyek diletakkan di htdocs: arahkan semua ke public/.
+# Di hosting, lebih aman jika document root langsung diarahkan ke folder public/.
+Options -Indexes
+RewriteEngine On
+RewriteRule ^public/ - [L]
+RewriteRule ^(.*)$ public/$1 [L]
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>

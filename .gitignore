@@ -1,0 +1,4 @@
+.env
+storage/uploads/pengaduan/*
+storage/logs/*
+storage/ratelimit/*
