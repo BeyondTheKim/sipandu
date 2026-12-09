@@ -1,47 +1,56 @@
 <?php
-/** Satu koneksi PDO per request (penting untuk variabel sesi @id_pengguna_aktif). */
-final class Db
+
+declare(strict_types=1);
+
+class Db
 {
-    private static ?PDO $pdo = null;
+    private static ?PDO $instance = null;
 
-    public static function pdo(): PDO
+    public static function connect(): PDO
     {
-        if (self::$pdo) return self::$pdo;
-        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-            Env::get('DB_HOST', '127.0.0.1'), Env::get('DB_PORT', '3306'),
-            Env::get('DB_DATABASE', 'db_pelaporan_fasilitas_kampus'));
-        self::$pdo = new PDO($dsn, Env::get('DB_USERNAME'), Env::get('DB_PASSWORD'), [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        if (self::$instance instanceof PDO) {
+            return self::$instance;
+        }
+
+        $host = Env::get('MYSQLHOST')
+            ?? Env::get('DB_HOST')
+            ?? '127.0.0.1';
+
+        $port = Env::get('MYSQLPORT')
+            ?? Env::get('DB_PORT')
+            ?? '3306';
+
+        $dbName = Env::get('MYSQLDATABASE')
+            ?? Env::get('DB_DATABASE')
+            ?? 'db_pengaduan_fasilitas_kampus';
+
+        $username = Env::get('MYSQLUSER')
+            ?? Env::get('DB_USERNAME')
+            ?? 'root';
+
+        $password = Env::get('MYSQLPASSWORD')
+            ?? Env::get('DB_PASSWORD')
+            ?? '';
+
+        $charset = 'utf8mb4';
+        $dsn = "mysql:host={$host};port={$port};dbname={$dbName};charset={$charset}";
+
+        $options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
-        $st = self::$pdo->prepare('SET time_zone = ?');
-        $st->execute([date('P')]);
-        return self::$pdo;
-    }
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ];
 
-    public static function run(string $sql, array $params = []): PDOStatement
-    {
-        $st = self::pdo()->prepare($sql);
-        $st->execute($params);
-        return $st;
-    }
-
-    public static function all(string $sql, array $p = []): array { return self::run($sql, $p)->fetchAll(); }
-    public static function one(string $sql, array $p = []): ?array { return self::run($sql, $p)->fetch() ?: null; }
-    public static function value(string $sql, array $p = []): mixed { return self::run($sql, $p)->fetchColumn(); }
-
-    public static function tx(callable $fn): mixed
-    {
-        $pdo = self::pdo();
-        $pdo->beginTransaction();
         try {
-            $r = $fn();
-            $pdo->commit();
-            return $r;
-        } catch (Throwable $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $e;
+            self::$instance = new PDO($dsn, $username, $password, $options);
+            return self::$instance;
+        } catch (PDOException $e) {
+            $debug = filter_var(Env::get('APP_DEBUG', 'false'), FILTER_VALIDATE_BOOLEAN);
+            if ($debug) {
+                die('Koneksi database gagal: ' . $e->getMessage());
+            }
+            http_response_code(500);
+            die('Terjadi kesalahan koneksi ke database.');
         }
     }
 }
